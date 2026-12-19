@@ -30,3 +30,25 @@ Test with sample passwords only, for example `abc123` for Weak and a long mixed 
 ## Legal and ethical note
 
 Scanning or attacking systems you do not own or have written permission to test is illegal. This project only runs on your own machine and only checks a password you type yourself.
+
+## Week 3: Safe Breach Check with k-Anonymity
+
+PassGuard Pro now checks whether a password has appeared in known data breaches without revealing it:
+
+1. The password is hashed locally with SHA-1.
+2. Only the first 5 characters of the hash are sent to the Pwned Passwords range API.
+3. The matching suffix is searched locally in the returned list.
+4. Network failures show a friendly message instead of crashing.
+5. Prefix responses are cached locally so repeated checks do not call the API again.
+
+Run the breach check on its own:
+
+```bash
+python3 breach_check.py
+```
+
+Run the offline tests (the network call is mocked):
+
+```bash
+python3 -m unittest test_breach_check.py -v
+```

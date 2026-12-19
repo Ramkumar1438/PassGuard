@@ -4,6 +4,8 @@ import re
 import secrets
 import string
 
+from breach_check import breach_message, check_breach, split_hash
+
 
 COMMON_PASSWORDS = {
     "abc123", "password", "123456", "12345678", "qwerty",
@@ -219,7 +221,12 @@ def main():
         print("\nExample strong passphrase:")
         print(suggest_passphrase())
 
-    print("\nPrivacy note: Nothing was printed, saved or sent anywhere.")
+    print("\nBreach check (k-anonymity):")
+    prefix, _suffix = split_hash(password)
+    print(f"Only this 5-character hash prefix is sent: {prefix}")
+    print(breach_message(*check_breach(password)))
+
+    print("\nPrivacy note: Your password itself was never printed, saved or sent.")
 
 
 if __name__ == "__main__":
