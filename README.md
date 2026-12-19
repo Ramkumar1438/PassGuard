@@ -1,76 +1,32 @@
+# PassGuard Pro
 
-# PassGuard – Password Strength Checker
+A command-line Python password checker that thinks like an attacker.
 
-## Project Overview
-
-PassGuard is a Python-based password strength checker developed
-as part of my SkillMe Cybersecurity Internship.
+Most password checkers only count characters. PassGuard Pro also looks for the patterns attackers actually guess first, then calculates effective entropy and an estimated offline crack time.
 
 ## Features
 
-- Password entropy estimation
-- Common password detection
-- Dictionary word detection
-- Keyboard sequence detection
-- Repeated character detection
-- Year pattern detection
-- Password strength scoring
-- Automated testing using pytest
+- Score out of 100 with a grade from A to F
+- Entropy calculation with penalties for predictable patterns
+- Common-password detection
+- Leetspeak detection, for example `P@ssw0rd` is recognised as `password`
+- Dictionary-word detection
+- Optional personal-pattern check for name/username and birth year
+- Keyboard-walk detection, for example `qwerty` and `asdf`
+- ABC/123 sequence, year, repeated-character and repeated-block detection
+- Estimated offline crack time
+- Random strong-passphrase suggestion
+- Password input uses `getpass`, so it is not shown on screen
+- Runs fully offline and never prints or saves the password
 
-## Technologies Used
-
-- Python 3
-- pytest
-- Ubuntu Linux
-- Git and GitHub
-
-## Installation
-
-Clone the repository:
+## How to run
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd PassGuard
+python3 passguard.py
 ```
 
-Create a virtual environment:
+Test with sample passwords only, for example `abc123` for Weak and a long mixed passphrase for Strong. Never use a real password in a demo or screenshot.
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+## Legal and ethical note
 
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Run the Project
-
-```bash
-python passguard.py
-```
-
-## Run Tests
-
-```bash
-pytest -v
-```
-
-## Entropy Formula
-
-H = L × log2(N)
-
-Where:
-
-- H = Estimated entropy in bits
-- L = Password length
-- N = Character pool size
-
-## Internship Milestone
-
-SkillMe Cybersecurity Internship – Week 2
-
-Topic: Entropy and Common Password Detection
-
+Scanning or attacking systems you do not own or have written permission to test is illegal. This project only runs on your own machine and only checks a password you type yourself.

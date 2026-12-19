@@ -1,141 +1,226 @@
-
+import getpass
 import math
+import re
+import secrets
 import string
-from pathlib import Path
 
-COMMON_FILE = Path(__file__).with_name("common.txt")
 
-KEYBOARD_SEQUENCES = [
-    "qwerty", "asdf", "zxcv",
-    "1234", "2345", "3456",
-    "abcd", "dcba"
+COMMON_PASSWORDS = {
+    "abc123", "password", "123456", "12345678", "qwerty",
+    "letmein", "admin", "password123", "111111",
+    "iloveyou", "welcome", "monkey"
+}
+
+DICTIONARY_WORDS = {
+    "password", "welcome", "monkey", "dragon", "football",
+    "sunshine", "master", "shadow", "superman", "princess",
+    "computer", "internet", "security", "india", "chennai"
+}
+
+KEYBOARD_ROWS = [
+    "qwertyuiop",
+    "asdfghjkl",
+    "zxcvbnm",
+    "1234567890",
+]
+
+LEET_MAP = str.maketrans({
+    "@": "a", "4": "a", "3": "e", "1": "i",
+    "!": "i", "0": "o", "$": "s", "5": "s", "7": "t",
+})
+
+PASSPHRASE_WORDS = [
+    "mango", "river", "tiger", "cloud", "pencil", "orange",
+    "planet", "bridge", "coffee", "window", "forest", "silver",
 ]
 
 
-def calculate_entropy(password):
-    """Estimate entropy using length * log2(character pool)."""
-    if not password:
-        return 0.0
+def calculate_entropy(pw):
+    charset_size = 0
 
-    pool_size = 0
+    if any(c.islower() for c in pw):
+        charset_size += 26
+    if any(c.isupper() for c in pw):
+        charset_size += 26
+    if any(c.isdigit() for c in pw):
+        charset_size += 10
+    if any(c in string.punctuation for c in pw):
+        charset_size += 32
 
-    if any(c.islower() for c in password):
-        pool_size += 26
-    if any(c.isupper() for c in password):
-        pool_size += 26
-    if any(c.isdigit() for c in password):
-        pool_size += 10
-    if any(c in string.punctuation for c in password):
-        pool_size += len(string.punctuation)
-    if any(c.isspace() for c in password):
-        pool_size += 1
+    if charset_size == 0:
+        return 0
 
-    if pool_size == 0:
-        return 0.0
-
-    return len(password) * math.log2(pool_size)
+    return round(len(pw) * math.log2(charset_size))
 
 
-def load_common_passwords():
-    if not COMMON_FILE.exists():
-        return set()
-
-    return {
-        line.strip().lower()
-        for line in COMMON_FILE.read_text().splitlines()
-        if line.strip()
-    }
-
-
-def detect_common_word(password):
-    lower_password = password.lower()
-
-    for word in load_common_passwords():
-        if word in lower_password:
+def has_sequence(pw):
+    for i in range(len(pw) - 2):
+        a, b, c = [ord(ch.lower()) for ch in pw[i:i + 3]]
+        if b == a + 1 and c == b + 1:
             return True
-
+        if b == a - 1 and c == b - 1:
+            return True
     return False
 
 
-def detect_keyboard_sequence(password):
-    lower_password = password.lower()
-
-    return any(
-        sequence in lower_password
-        for sequence in KEYBOARD_SEQUENCES
-    )
-
-
-def detect_repeated_characters(password):
-    return any(
-        password[i] == password[i + 1] == password[i + 2]
-        for i in range(len(password) - 2)
-    )
+def has_keyboard_walk(pw):
+    lower_pw = pw.lower()
+    for row in KEYBOARD_ROWS:
+        for i in range(len(row) - 3):
+            part = row[i:i + 4]
+            if part in lower_pw or part[::-1] in lower_pw:
+                return True
+    return False
 
 
-def detect_year(password):
-    import re
-    return bool(re.search(r"(?:19|20)\d{2}", password))
+def find_risks(pw, name="", birth_year=""):
+    lower_pw = pw.lower()
+    normalized = lower_pw.translate(LEET_MAP)
+    risks = []
+
+    if lower_pw in COMMON_PASSWORDS or normalized in COMMON_PASSWORDS:
+        risks.append(("Very common password", 35))
+
+    found_words = [word for word in DICTIONARY_WORDS if word in normalized]
+    if found_words:
+        risks.append((f"Dictionary word found: {', '.join(found_words)}", 15))
+
+    if name and name.lower() in normalized:
+        risks.append(("Personal name/username found in password", 20))
+
+    if birth_year and birth_year in pw:
+        risks.append(("Birth year found in password", 20))
+
+    if re.search(r"(19|20)\d\d", pw):
+        risks.append(("Year/date pattern found", 10))
+
+    if has_sequence(pw):
+        risks.append(("ABC/123 sequence found", 12))
+
+    if has_keyboard_walk(pw):
+        risks.append(("Keyboard walk found, like qwerty/asdf", 12))
+
+    if re.search(r"(.)\1\1", pw):
+        risks.append(("Repeated character found, like aaa/111", 10))
+
+    if re.search(r"(.{2,})\1", pw):
+        risks.append(("Repeated block found, like abcabc", 10))
+
+    return risks
 
 
-def calculate_score(password):
-    entropy = calculate_entropy(password)
+def format_crack_time(effective_entropy):
+    guesses = 2 ** max(effective_entropy - 1, 0)
+    seconds = guesses / 10_000_000_000
 
-    # Convert entropy into a basic score.
-    if entropy < 28:
-        score = 10
-    elif entropy < 36:
-        score = 25
-    elif entropy < 60:
-        score = 50
-    elif entropy < 80:
-        score = 75
+    if seconds < 1:
+        return "less than 1 second"
+    if seconds < 60:
+        return f"about {seconds:.0f} seconds"
+    if seconds < 3600:
+        return f"about {seconds / 60:.0f} minutes"
+    if seconds < 86400:
+        return f"about {seconds / 3600:.0f} hours"
+    if seconds < 31557600:
+        return f"about {seconds / 86400:.0f} days"
+
+    years = seconds / 31557600
+    if years < 1000:
+        return f"about {years:.0f} years"
+    return "thousands of years or more"
+
+
+def analyze_password(pw, name="", birth_year=""):
+    entropy = calculate_entropy(pw)
+    risks = find_risks(pw, name, birth_year)
+    penalty = sum(points for _, points in risks)
+
+    effective_entropy = max(0, entropy - penalty)
+    score = min(100, round(effective_entropy * 1.1))
+
+    if pw.lower() in COMMON_PASSWORDS:
+        score = min(score, 15)
+
+    if score >= 85:
+        grade, strength = "A", "Strong"
+    elif score >= 70:
+        grade, strength = "B", "Strong"
+    elif score >= 55:
+        grade, strength = "C", "Medium"
+    elif score >= 40:
+        grade, strength = "D", "Medium"
     else:
-        score = 100
+        grade, strength = "F", "Weak"
 
-    # Reduce the score when predictable patterns exist.
-    if detect_common_word(password):
-        score -= 35
+    tips = []
+    if len(pw) < 12:
+        tips.append("Use at least 12 characters. 16 or more is better.")
+    if not any(c.islower() for c in pw):
+        tips.append("Add at least one lowercase letter.")
+    if not any(c.isupper() for c in pw):
+        tips.append("Add at least one uppercase letter.")
+    if not any(c.isdigit() for c in pw):
+        tips.append("Add at least one number.")
+    if not any(c in string.punctuation for c in pw):
+        tips.append("Add at least one symbol, like !, @, # or $.")
+    if risks:
+        tips.append("Remove personal details, dictionary words, dates and patterns.")
 
-    if detect_keyboard_sequence(password):
-        score -= 20
-
-    if detect_repeated_characters(password):
-        score -= 20
-
-    if detect_year(password):
-        score -= 15
-
-    return max(0, min(100, score))
-
-
-def get_strength(score):
-    if score < 30:
-        return "Weak"
-    elif score < 60:
-        return "Medium"
-    elif score < 80:
-        return "Strong"
-    else:
-        return "Very Strong"
+    return {
+        "score": score,
+        "grade": grade,
+        "strength": strength,
+        "entropy": entropy,
+        "effective_entropy": effective_entropy,
+        "crack_time": format_crack_time(effective_entropy),
+        "risks": risks,
+        "tips": tips,
+    }
 
 
-def check_password(password):
-    entropy = calculate_entropy(password)
-    score = calculate_score(password)
+def suggest_passphrase():
+    words = [secrets.choice(PASSPHRASE_WORDS) for _ in range(4)]
+    number = secrets.randbelow(90) + 10
+    symbol = secrets.choice("!@#$%")
+    return "-".join(words) + f"-{number}{symbol}"
 
-    print("\n========== PASSGUARD ==========")
-    print("Password length:", len(password))
-    print(f"Estimated entropy: {entropy:.2f} bits")
-    print("Common word detected:", detect_common_word(password))
-    print("Keyboard sequence detected:", detect_keyboard_sequence(password))
-    print("Repeated characters detected:", detect_repeated_characters(password))
-    print("Year detected:", detect_year(password))
-    print("Strength score:", score, "/100")
-    print("Password rating:", get_strength(score))
-    print("===============================\n")
+
+def strength_bar(score):
+    filled = score // 10
+    return "█" * filled + "░" * (10 - filled)
+
+
+def main():
+    print("PassGuard Pro - Attacker Simulation Password Checker")
+    name = input("Your name or username (optional, press Enter to skip): ")
+    birth_year = input("Birth year (optional, press Enter to skip): ")
+    password = getpass.getpass("Enter password: ")
+
+    result = analyze_password(password, name, birth_year)
+
+    print(f"\nScore: {result['score']}/100")
+    print(f"Grade: {result['grade']}")
+    print(f"Strength: {result['strength']}  [{strength_bar(result['score'])}]")
+    print(f"Entropy: {result['entropy']} bits")
+    print(f"Effective entropy: {result['effective_entropy']} bits")
+    print(f"Estimated offline crack time: {result['crack_time']}")
+
+    if result["risks"]:
+        print("\nAttacker risks found:")
+        for risk, penalty in result["risks"]:
+            print(f"- {risk} (-{penalty} bits)")
+
+    if result["tips"]:
+        print("\nTips:")
+        for tip in result["tips"]:
+            print("-", tip)
+
+    if result["strength"] != "Strong":
+        print("\nExample strong passphrase:")
+        print(suggest_passphrase())
+
+    print("\nPrivacy note: Nothing was printed, saved or sent anywhere.")
 
 
 if __name__ == "__main__":
-    user_password = input("Enter a password to check: ")
-    check_password(user_password)
+    main()
